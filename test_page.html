@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>연습용 Todo API 테스트</title>
+<style>
+  body { font-family: -apple-system, sans-serif; max-width: 600px; margin: 40px auto; padding: 0 20px; background: #f7f7f8; color: #222; }
+  h1 { font-size: 20px; }
+  .card { background: white; border: 1px solid #e2e2e2; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  input, select { padding: 8px; margin-top: 4px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+  button { margin-top: 8px; padding: 8px 14px; background: #4a90d9; color: white; border: none; border-radius: 6px; cursor: pointer; }
+  button.danger { background: #d94a4a; }
+  li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #eee; }
+  li.done span { text-decoration: line-through; color: #999; }
+  .status { font-size: 13px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<h1>🧪 연습용 Todo API 테스트 (본선 프로젝트와 무관)</h1>
+
+<div class="card">
+  <label>API Base URL</label><br>
+  <input id="apiBase" value="http://localhost:8000" style="width:100%">
+  <button onclick="checkHealth()">연결 확인</button>
+  <div id="healthStatus" class="status"></div>
+</div>
+
+<div class="card">
+  <input id="title" placeholder="할 일 입력">
+  <select id="priority">
+    <option value="LOW">LOW</option>
+    <option value="MEDIUM" selected>MEDIUM</option>
+    <option value="HIGH">HIGH</option>
+  </select>
+  <button onclick="addTodo()">추가</button>
+  <div id="addStatus" class="status"></div>
+</div>
+
+<div class="card">
+  <button onclick="loadTodos()">목록 새로고침</button>
+  <ul id="todoList"></ul>
+</div>
+
+<script>
+function base() { return document.getElementById('apiBase').value.replace(/\/$/, ''); }
+
+async function checkHealth() {
+  try {
+    const res = await fetch(base() + '/health');
+    document.getElementById('healthStatus').textContent = '✅ ' + JSON.stringify(await res.json());
+  } catch (e) {
+    document.getElementById('healthStatus').textContent = '❌ ' + e.message;
+  }
+}
+
+async function addTodo() {
+  const title = document.getElementById('title').value;
+  const priority = document.getElementById('priority').value;
+  if (!title) return;
+  try {
+    const res = await fetch(base() + '/api/todos', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ title, priority })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    document.getElementById('title').value = '';
+    document.getElementById('addStatus').textContent = '✅ 추가됨';
+    loadTodos();
+  } catch (e) {
+    document.getElementById('addStatus').textContent = '❌ ' + e.message;
+  }
+}
+
+async function loadTodos() {
+  const res = await fetch(base() + '/api/todos');
+  const data = await res.json();
+  const ul = document.getElementById('todoList');
+  ul.innerHTML = '';
+  data.forEach(t => {
+    const li = document.createElement('li');
+    if (t.done) li.className = 'done';
+    li.innerHTML = `
+      <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTodo('${t.todo_id}', this.checked)">
+      <span>[${t.priority}] ${t.title}</span>
+      <button class="danger" onclick="deleteTodo('${t.todo_id}')">삭제</button>
+    `;
+    ul.appendChild(li);
+  });
+}
+
+async function toggleTodo(id, done) {
+  await fetch(base() + '/api/todos/' + id, {
+    method: 'PATCH',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ done })
+  });
+  loadTodos();
+}
+
+async function deleteTodo(id) {
+  await fetch(base() + '/api/todos/' + id, { method: 'DELETE' });
+  loadTodos();
+}
+</script>
+</body>
+</html>
